@@ -51,6 +51,8 @@
     "addToCart": "Aggiungi al carrello",
     "addedToCart": "Aggiunto al carrello",
     "viewProduct": "Vedi prodotto",
+    "viewCart": "Vedi carrello",
+    "close": "Chiudi",
     "outOfStock": "Non disponibile",
     "relatedTitle": "Potrebbe piacerti anche",
     "placeholderDescription": "Testo descrittivo segnaposto — da sostituire con il testo reale del prodotto una volta collegata la fonte dati."

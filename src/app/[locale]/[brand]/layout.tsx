@@ -8,6 +8,7 @@ import { BrandMobileMenu } from "@/components/shop/BrandMobileMenu";
 import { MenuLinkTracker } from "@/components/shop/MenuLinkTracker";
 import { LanguageSwitcher } from "@/components/shop/LanguageSwitcher";
 import { Footer } from "@/components/shop/Footer";
+import { CartToast } from "@/components/shop/CartToast";
 
 function SearchIcon() {
   return (
@@ -194,6 +195,8 @@ export default async function BrandLayout({
       </header>
       <main className="flex flex-1 flex-col">{children}</main>
       <Footer brand={activeBrand} />
+      {/* Inside .brand-shop so it picks up the shop's --brand-accent. */}
+      <CartToast />
     </div>
   );
 }

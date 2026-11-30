@@ -51,6 +51,8 @@
     "addToCart": "Add to cart",
     "addedToCart": "Added to cart",
     "viewProduct": "View product",
+    "viewCart": "View cart",
+    "close": "Close",
     "outOfStock": "Out of stock",
     "relatedTitle": "You may also like",
     "placeholderDescription": "Placeholder description copy — swap for real per-product copy once a data source is wired."
