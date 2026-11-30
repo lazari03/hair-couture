@@ -178,7 +178,7 @@
     "lastUpdated": "Ultimo aggiornamento {date}"
   },
   "cookieConsent": {
-    "body": "Utilizziamo cookie analitici per capire come viene usato il sito. Se rifiuti, misuriamo le visite solo in forma anonima, senza cookie.",
+    "body": "Utilizziamo cookie analitici e di marketing (Google Analytics, Meta Pixel) per capire come viene usato il sito e misurare le nostre pubblicità. Se rifiuti, misuriamo le visite solo in forma anonima, senza cookie.",
     "learnMore": "Scopri di più",
     "accept": "Accetta",
     "decline": "Rifiuta"
