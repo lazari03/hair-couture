@@ -180,7 +180,7 @@
     "lastUpdated": "Përditësuar për herë të fundit më {date}"
   },
   "cookieConsent": {
-    "body": "Përdorim cookies analitike dhe marketingu (Google Analytics, Meta Pixel) për të kuptuar si përdoret siti dhe për të matur reklamat tona. Nëse refuzoni, i matim vizitat vetëm në mënyrë anonime, pa cookies.",
+    "body": "Përdorim cookies për të kuptuar si përdoret siti dhe për të matur reklamat tona (Meta Pixel). Nëse refuzoni, çaktivizohen cookies e Google Analytics; vizitat maten më pas në mënyrë anonime.",
     "learnMore": "Mëso më shumë",
     "accept": "Prano",
     "decline": "Refuzo"

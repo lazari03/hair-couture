@@ -7,7 +7,7 @@ import { usePathname } from "@/i18n/navigation";
 import { GA_ID, pageview } from "@/lib/analytics/gtag";
 import { useScrollDepth } from "@/lib/analytics/useScrollDepth";
 import { CONSENT_EVENT, getConsent, type ConsentState } from "@/lib/analytics/consent";
-import { applyMetaConsent, metaPageView } from "@/lib/analytics/meta-pixel";
+import { initMetaPixel, metaPageView } from "@/lib/analytics/meta-pixel";
 
 // GA4 on every storefront page (landing + all three shops; /admin has its
 // own layout without this). Uses Google Consent Mode v2: the tag always
@@ -16,8 +16,8 @@ import { applyMetaConsent, metaPageView } from "@/lib/analytics/meta-pixel";
 // to granted (CookieConsentBanner.tsx → consent.ts). Each page_view and
 // every later event carries the shop as GA4's Content group + `brand`
 // (lib/analytics/gtag.ts), so each shop can be reported on separately.
-// Meta Pixel (lib/analytics/meta-pixel.ts) rides the same consent choice:
-// nothing from Meta loads until the visitor accepts.
+// Meta Pixel (lib/analytics/meta-pixel.ts) loads for every visitor,
+// independent of the banner, and sends PageView on every route change.
 // Mounted once in providers.tsx.
 function initGtag() {
   if (typeof window === "undefined" || typeof window.gtag === "function") return;
@@ -42,7 +42,6 @@ function applyConsent(state: ConsentState | null) {
   if (typeof window.gtag === "function") {
     window.gtag("consent", "update", { analytics_storage: state === "granted" ? "granted" : "denied" });
   }
-  applyMetaConsent(state === "granted");
 }
 
 export function AnalyticsProvider() {
@@ -55,12 +54,10 @@ export function AnalyticsProvider() {
   // queue is ready and consent is set before anything is sent.
   useEffect(() => {
     initGtag();
+    initMetaPixel();
     applyConsent(getConsent());
     function onConsentChange(e: Event) {
-      const state = (e as CustomEvent<ConsentState>).detail;
-      applyConsent(state);
-      // Accepting mid-page loads the pixel now; count the page they're on.
-      if (state === "granted") metaPageView();
+      applyConsent((e as CustomEvent<ConsentState>).detail);
     }
     window.addEventListener(CONSENT_EVENT, onConsentChange);
     return () => window.removeEventListener(CONSENT_EVENT, onConsentChange);

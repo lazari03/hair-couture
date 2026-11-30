@@ -180,7 +180,7 @@
     "lastUpdated": "Last updated {date}"
   },
   "cookieConsent": {
-    "body": "We use analytics and marketing cookies (Google Analytics, Meta Pixel) to understand how our site is used and to measure our ads. If you decline, we only measure visits anonymously, without cookies.",
+    "body": "We use cookies to understand how our site is used and to measure our ads (Meta Pixel). Declining turns off Google Analytics cookies; visits are then measured anonymously.",
     "learnMore": "Learn more",
     "accept": "Accept",
     "decline": "Decline"
