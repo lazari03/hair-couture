@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { submitContact } from "@/lib/actions/contact";
+import { trackContactFormSubmit } from "@/lib/analytics/events";
 import type { BrandSlug } from "@/lib/brands";
 
 export function ContactForm({ brand }: { brand: BrandSlug }) {
@@ -23,6 +24,7 @@ export function ContactForm({ brand }: { brand: BrandSlug }) {
       setError(tErrors(result.error));
       return;
     }
+    trackContactFormSubmit(brand);
     setDone(true);
   }
 

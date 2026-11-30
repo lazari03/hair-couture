@@ -79,7 +79,15 @@ export function trackSearch(term: string, brand: BrandSlug) {
 
 export function trackNewsletterSignup(brand: BrandSlug) {
   track("newsletter_signup", { brand });
-  metaTrack("Lead", { content_name: "newsletter", brand });
+  // Meta's spec lists "signing up for an email subscription" under CompleteRegistration.
+  metaTrack("CompleteRegistration", { content_name: "newsletter", brand });
+}
+
+// Successful contact-form submission (not just a click on a contact link).
+// GA4's recommended generate_lead; Meta's Lead = "submitting a form".
+export function trackContactFormSubmit(brand: BrandSlug) {
+  track("generate_lead", { brand, source: "contact_form" });
+  metaTrack("Lead", { content_name: "contact_form", brand });
 }
 
 export function trackContactClick(brand: BrandSlug) {
