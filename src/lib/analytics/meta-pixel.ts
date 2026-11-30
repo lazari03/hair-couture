@@ -4,10 +4,13 @@
 // reasoning as GA_ID: NEXT_PUBLIC_* is inlined at build time and the Docker
 // build doesn't receive .env.production.
 //
-// Consent: the pixel is initialised with consent *revoked*, which makes
-// fbevents.js hold every event in memory and send nothing (no cookies, no
-// requests to Meta) until `fbq('consent', 'grant')`. On Accept, the queued
-// PageView/events for the current page flush; on Decline nothing is sent.
+// Consent: nothing Meta-related exists on the page — no fbevents.js, no
+// fbq — until the visitor accepts cookies. Only then is Meta's own snippet
+// run (stub + script + init). We don't use `fbq('consent', 'revoke')`
+// before init: the current fbevents.js stalls on it and never loads the
+// pixel config, even after a later 'grant' (verified against the live lib).
+// A later Decline (the choice is re-asked every 24h) revokes after init,
+// which fbevents does handle.
 //
 // Every function no-ops on the server or when the pixel ID is empty.
 
@@ -29,33 +32,45 @@ declare global {
 export const META_PIXEL_ID = process.env.NEXT_PUBLIC_META_PIXEL_ID || "1885970309209820";
 export const META_PIXEL_SRC = "https://connect.facebook.net/en_US/fbevents.js";
 
+let granted = false;
+
 function ready(): boolean {
-  return Boolean(META_PIXEL_ID) && typeof window !== "undefined" && typeof window.fbq === "function";
+  return granted && typeof window !== "undefined" && typeof window.fbq === "function";
 }
 
-// The official snippet's queue stub, minus its script injection (next/script
-// loads fbevents.js in AnalyticsProvider). Calls made before the library
-// arrives are queued and replayed by it.
-export function initMetaPixel() {
-  if (!META_PIXEL_ID || typeof window === "undefined" || window.fbq) return;
-  const n = function (...args: unknown[]) {
-    if (n.callMethod) n.callMethod(...args);
-    else n.queue.push(args);
-  } as Fbq;
+// Meta's base-code snippet, verbatim in behaviour: queues the raw
+// `arguments` object (fbevents.js replays exactly that) and injects the
+// library. No PageView here — the caller sends it.
+function loadPixel() {
+  if (window.fbq) return;
+  const n = function () {
+    // eslint-disable-next-line prefer-rest-params, prefer-spread
+    if (n.callMethod) n.callMethod.apply(n, arguments as unknown as unknown[]);
+    // eslint-disable-next-line prefer-rest-params
+    else n.queue.push(arguments);
+  } as unknown as Fbq;
   n.push = n;
   n.loaded = true;
   n.version = "2.0";
   n.queue = [];
   window.fbq = n;
   if (!window._fbq) window._fbq = n;
-
-  n("consent", "revoke");
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = META_PIXEL_SRC;
+  document.head.appendChild(script);
   n("init", META_PIXEL_ID);
 }
 
-export function applyMetaConsent(granted: boolean) {
-  if (!ready()) return;
-  window.fbq!("consent", granted ? "grant" : "revoke");
+export function applyMetaConsent(isGranted: boolean) {
+  if (!META_PIXEL_ID || typeof window === "undefined") return;
+  granted = isGranted;
+  if (isGranted) {
+    if (window.fbq) window.fbq("consent", "grant");
+    else loadPixel();
+  } else if (window.fbq) {
+    window.fbq("consent", "revoke");
+  }
 }
 
 // No automatic PageView in init — App Router navigations don't reload the
