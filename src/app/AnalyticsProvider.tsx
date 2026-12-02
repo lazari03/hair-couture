@@ -65,7 +65,7 @@ export function AnalyticsProvider() {
 
   useEffect(() => {
     pageview(pathname, params.brand);
-    metaPageView();
+    metaPageView(params.brand);
   }, [pathname, params.brand]);
 
   if (!GA_ID) return null;

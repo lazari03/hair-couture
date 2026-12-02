@@ -60,10 +60,12 @@ export function initMetaPixel() {
 
 // No automatic PageView in init — App Router navigations don't reload the
 // page, so AnalyticsProvider calls this on every route change instead
-// (including the first render).
-export function metaPageView() {
+// (including the first render). `brand` (balmain / eloure / eau-de-1974)
+// is sent as a custom param so Events Manager can split traffic per shop;
+// the landing page sends "landing".
+export function metaPageView(brand?: string) {
   if (!ready()) return;
-  window.fbq!("track", "PageView");
+  window.fbq!("track", "PageView", { brand: brand ?? "landing" });
 }
 
 // Standard events (ViewContent, AddToCart, Purchase, ...) feed Meta's
