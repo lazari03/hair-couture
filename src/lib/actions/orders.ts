@@ -82,8 +82,11 @@ export async function createOrder(input: OrderInput): Promise<OrderResult> {
 
   // Price and name come from the DB, not the client: a cart is browser state
   // (and could still hold pre-ALL prices), so it's never trusted for money.
+  // No brand filter: the cart and checkout are shared by all shops, so one
+  // order can mix Balmain/Éloure/Eau de 1974 products. data.brand is only the
+  // shop the checkout was opened from (order email branding, Order.brand).
   const products = await prisma.product.findMany({
-    where: { id: { in: data.lines.map((l) => l.productId) }, brand: data.brand },
+    where: { id: { in: data.lines.map((l) => l.productId) } },
     select: { id: true, name: true, price: true, inStock: true },
   });
   const productById = new Map(products.map((p) => [p.id, p]));
