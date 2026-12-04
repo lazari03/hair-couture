@@ -4,7 +4,7 @@
 // a bespoke sales-ranking feature.
 
 import { contentGroup, track } from "./gtag";
-import { metaTrack } from "./meta-pixel";
+import { metaTrack, metaTrackCustom } from "./meta-pixel";
 import type { BrandSlug } from "@/lib/brands";
 
 export interface TrackableItem {
@@ -13,6 +13,9 @@ export interface TrackableItem {
   category?: string;
   price: number;
   qty?: number;
+  /** The product's own shop. Set it wherever items from several shops can
+   *  mix (cart/checkout) — otherwise the page's brand is assumed. */
+  brand?: BrandSlug;
 }
 
 // Meta Pixel standard-event params (catalog-ready: content_ids match
@@ -34,7 +37,7 @@ function toGaItems(items: TrackableItem[], brand?: BrandSlug) {
   return items.map((i) => ({
     item_id: i.productId,
     item_name: i.name,
-    item_brand: brand ? contentGroup(brand) : undefined,
+    item_brand: (i.brand ?? brand) ? contentGroup(i.brand ?? brand) : undefined,
     item_category: i.category,
     price: i.price,
     quantity: i.qty ?? 1,
@@ -60,16 +63,100 @@ export function trackCheckoutButtonClick(brand: BrandSlug) {
   track("checkout_button_click", { brand });
 }
 
-export function trackBeginCheckout(items: TrackableItem[], brand: BrandSlug) {
-  const value = items.reduce((sum, i) => sum + i.price * (i.qty ?? 1), 0);
-  track("begin_checkout", { currency: "ALL", value, brand, items: toGaItems(items, brand) });
-  metaTrack("InitiateCheckout", toMetaParams(items, brand, value));
+// ---------------------------------------------------------------------------
+// Checkout is shared by all three shops: one cart, one order, reachable from
+// any /<brand>/checkout URL. So the URL (and the page's brand) says where the
+// visitor *clicked* checkout, not what they're buying — a cart with only
+// Éloure products checked out from /balmain/checkout must not count as a
+// Balmain checkout. Attribution therefore comes from the cart lines' own
+// brand, and the URL brand is kept only as `checkout_from`.
+//
+// Meta gets two layers per checkout step:
+//   1. ONE standard event (InitiateCheckout / Purchase) for the whole cart —
+//      true order count and value, which Meta optimises on. `brands` lists
+//      every shop in the cart; `brand` is the single shop or "mixed".
+//   2. ONE custom event per shop in the cart (BrandInitiateCheckout /
+//      BrandPurchase) carrying only that shop's items and value share. Build
+//      per-shop Custom Conversions on these with the rule
+//      "brand equals balmain" (etc.) — never "URL contains balmain".
+// GA4 gets one event with item_brand set per item, so its ecommerce reports
+// split by Item brand correctly.
+// ---------------------------------------------------------------------------
+
+function lineTotal(i: TrackableItem) {
+  return i.price * (i.qty ?? 1);
 }
 
-export function trackPurchase(orderId: string, items: TrackableItem[], value: number, brand: BrandSlug) {
-  track("purchase", { transaction_id: orderId, currency: "ALL", value, brand, items: toGaItems(items, brand) });
+function groupByBrand(items: TrackableItem[], fallback: BrandSlug) {
+  const groups = new Map<BrandSlug, TrackableItem[]>();
+  for (const i of items) {
+    const b = i.brand ?? fallback;
+    groups.set(b, [...(groups.get(b) ?? []), i]);
+  }
+  return groups;
+}
+
+// Splits `value` (which may include discount/shipping) across shops in
+// proportion to each shop's subtotal, rounded to whole lek; the last shop
+// absorbs the rounding so the shares always sum to `value`.
+function brandShares(groups: Map<BrandSlug, TrackableItem[]>, value: number) {
+  const entries = [...groups.entries()];
+  const subtotal = entries.reduce((s, [, its]) => s + its.reduce((n, i) => n + lineTotal(i), 0), 0);
+  let allocated = 0;
+  return entries.map(([brand, its], idx) => {
+    const brandSubtotal = its.reduce((n, i) => n + lineTotal(i), 0);
+    const share =
+      idx === entries.length - 1
+        ? value - allocated
+        : subtotal > 0
+          ? Math.round((value * brandSubtotal) / subtotal)
+          : 0;
+    allocated += share;
+    return { brand, items: its, value: share };
+  });
+}
+
+function cartBrandParams(groups: Map<BrandSlug, TrackableItem[]>, checkoutFrom: BrandSlug) {
+  const brands = [...groups.keys()];
+  return {
+    brand: brands.length === 1 ? brands[0] : "mixed",
+    brands: brands.join(","),
+    brand_count: brands.length,
+    checkout_from: checkoutFrom,
+  };
+}
+
+export function trackBeginCheckout(items: TrackableItem[], checkoutFrom: BrandSlug) {
+  const value = items.reduce((sum, i) => sum + lineTotal(i), 0);
+  const groups = groupByBrand(items, checkoutFrom);
+  const brandParams = cartBrandParams(groups, checkoutFrom);
+
+  track("begin_checkout", { currency: "ALL", value, ...brandParams, items: toGaItems(items, checkoutFrom) });
+
+  metaTrack("InitiateCheckout", { ...toMetaParams(items, checkoutFrom, value), ...brandParams });
+  for (const share of brandShares(groups, value)) {
+    metaTrackCustom("BrandInitiateCheckout", {
+      ...toMetaParams(share.items, share.brand, share.value),
+      checkout_from: checkoutFrom,
+    });
+  }
+}
+
+export function trackPurchase(orderId: string, items: TrackableItem[], value: number, checkoutFrom: BrandSlug) {
+  const groups = groupByBrand(items, checkoutFrom);
+  const brandParams = cartBrandParams(groups, checkoutFrom);
+
+  track("purchase", { transaction_id: orderId, currency: "ALL", value, ...brandParams, items: toGaItems(items, checkoutFrom) });
+
   // eventID = order ID so a later server-side (Conversions API) Purchase dedupes.
-  metaTrack("Purchase", { ...toMetaParams(items, brand, value), order_id: orderId }, `purchase_${orderId}`);
+  metaTrack("Purchase", { ...toMetaParams(items, checkoutFrom, value), ...brandParams, order_id: orderId }, `purchase_${orderId}`);
+  for (const share of brandShares(groups, value)) {
+    metaTrackCustom(
+      "BrandPurchase",
+      { ...toMetaParams(share.items, share.brand, share.value), order_id: orderId, checkout_from: checkoutFrom },
+      `purchase_${orderId}_${share.brand}`,
+    );
+  }
 }
 
 export function trackSearch(term: string, brand: BrandSlug) {

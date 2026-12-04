@@ -74,3 +74,12 @@ export function metaTrack(event: string, params?: Record<string, unknown>, event
   if (eventID) window.fbq!("track", event, params, { eventID });
   else window.fbq!("track", event, params);
 }
+
+// Custom (non-standard) events — used for per-shop checkout/purchase
+// attribution (see analytics/events.ts). Meta can't optimise on a custom
+// event directly; wrap it in a Custom Conversion (rule on `brand`) instead.
+export function metaTrackCustom(event: string, params?: Record<string, unknown>, eventID?: string) {
+  if (!ready()) return;
+  if (eventID) window.fbq!("trackCustom", event, params, { eventID });
+  else window.fbq!("trackCustom", event, params);
+}

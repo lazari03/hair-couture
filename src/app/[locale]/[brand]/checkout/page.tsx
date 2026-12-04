@@ -80,7 +80,7 @@ export default function CheckoutPage() {
     if (lines.length > 0 && !beganCheckoutTracked.current) {
       beganCheckoutTracked.current = true;
       trackBeginCheckout(
-        lines.map((l) => ({ productId: l.productId, name: l.name, category: l.category, price: l.price, qty: l.qty })),
+        lines.map((l) => ({ productId: l.productId, name: l.name, category: l.category, price: l.price, qty: l.qty, brand: l.brand })),
         brand as BrandSlug,
       );
     }
@@ -124,7 +124,7 @@ export default function CheckoutPage() {
     }
     trackPurchase(
       String(result.orderNumber),
-      lines.map((l) => ({ productId: l.productId, name: l.name, category: l.category, price: l.price, qty: l.qty })),
+      lines.map((l) => ({ productId: l.productId, name: l.name, category: l.category, price: l.price, qty: l.qty, brand: l.brand })),
       total,
       brand as BrandSlug,
     );
