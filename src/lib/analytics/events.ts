@@ -79,6 +79,8 @@ export function trackCheckoutButtonClick(brand: BrandSlug) {
 //      BrandPurchase) carrying only that shop's items and value share. Build
 //      per-shop Custom Conversions on these with the rule
 //      "brand equals balmain" (etc.) — never "URL contains balmain".
+//   3. On purchase only: ONE ProductSold custom event per unit sold, so a
+//      per-shop Custom Conversion counts units (3 Éloure + 3 Balmain → 3 + 3).
 // GA4 gets one event with item_brand set per item, so its ecommerce reports
 // split by Item brand correctly.
 // ---------------------------------------------------------------------------
@@ -156,6 +158,35 @@ export function trackPurchase(orderId: string, items: TrackableItem[], value: nu
       { ...toMetaParams(share.items, share.brand, share.value), order_id: orderId, checkout_from: checkoutFrom },
       `purchase_${orderId}_${share.brand}`,
     );
+  }
+
+  // Units sold: Meta counts conversions = events, never quantities, so one
+  // ProductSold per unit is the only way "3 Éloure + 3 Balmain" shows up as
+  // 3 sold per shop. Custom Conversion "ProductSold, brand equals eloure" →
+  // Results = units sold, Conversion value = that shop's revenue (each unit
+  // carries its pro-rata share of the order total, so values sum to `value`).
+  // Custom event only, so the standard Purchase count stays = orders.
+  const subtotal = items.reduce((sum, i) => sum + lineTotal(i), 0);
+  const ratio = subtotal > 0 ? value / subtotal : 0;
+  for (const i of items) {
+    const brand = i.brand ?? checkoutFrom;
+    for (let unit = 1; unit <= (i.qty ?? 1); unit++) {
+      metaTrackCustom(
+        "ProductSold",
+        {
+          brand,
+          content_ids: [i.productId],
+          content_type: "product",
+          content_name: i.name,
+          content_category: i.category,
+          currency: "ALL",
+          value: Math.round(i.price * ratio),
+          order_id: orderId,
+          checkout_from: checkoutFrom,
+        },
+        `sold_${orderId}_${i.productId}_${unit}`,
+      );
+    }
   }
 }
 
