@@ -33,6 +33,29 @@ function toMetaParams(items: TrackableItem[], brand: BrandSlug, value: number) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Why shop names are in Meta EVENT NAMES (e.g. AddToCart_Balmain):
+// this pixel runs in Meta's restricted "Core setup" (Meta applies it to
+// health/beauty-classified datasets). Verified on the live site: every
+// request reaches Meta with the URL cut to https://haircouture.al (no
+// /balmain path, no referrer) and every non-standard parameter removed
+// (brand, content_name, content_category, order_id, ...). Only standard
+// params (content_ids, contents, num_items, value, currency) and the event
+// NAME survive. So "URL contains balmain" rules never match, and a
+// "brand equals ..." rule has nothing to read — the shop has to be in the
+// event name. Custom Conversion per shop = "Event: AddToCart_Balmain", no
+// rule needed.
+// ---------------------------------------------------------------------------
+const META_BRAND_SUFFIX: Record<BrandSlug, string> = {
+  balmain: "Balmain",
+  eloure: "Eloure",
+  "eau-de-1974": "Eau1974",
+};
+
+function metaBrandEvent(base: string, brand: BrandSlug, params: Record<string, unknown>, eventID?: string) {
+  metaTrackCustom(`${base}_${META_BRAND_SUFFIX[brand]}`, params, eventID);
+}
+
 function toGaItems(items: TrackableItem[], brand?: BrandSlug) {
   return items.map((i) => ({
     item_id: i.productId,
@@ -50,13 +73,17 @@ export function trackBrandSelect(brand: BrandSlug) {
 
 export function trackViewItem(item: TrackableItem, brand: BrandSlug) {
   track("view_item", { currency: "ALL", value: item.price, brand, items: toGaItems([item], brand) });
-  metaTrack("ViewContent", { ...toMetaParams([item], brand, item.price), content_name: item.name, content_category: item.category });
+  const params = { ...toMetaParams([item], brand, item.price), content_name: item.name, content_category: item.category };
+  metaTrack("ViewContent", params);
+  metaBrandEvent("ViewContent", brand, params);
 }
 
 export function trackAddToCart(item: TrackableItem, brand: BrandSlug) {
   const value = item.price * (item.qty ?? 1);
   track("add_to_cart", { currency: "ALL", value, brand, items: toGaItems([item], brand) });
-  metaTrack("AddToCart", { ...toMetaParams([item], brand, value), content_name: item.name });
+  const params = { ...toMetaParams([item], brand, value), content_name: item.name };
+  metaTrack("AddToCart", params);
+  metaBrandEvent("AddToCart", brand, params);
 }
 
 export function trackCheckoutButtonClick(brand: BrandSlug) {
@@ -65,24 +92,21 @@ export function trackCheckoutButtonClick(brand: BrandSlug) {
 
 // ---------------------------------------------------------------------------
 // Checkout is shared by all three shops: one cart, one order, reachable from
-// any /<brand>/checkout URL. So the URL (and the page's brand) says where the
-// visitor *clicked* checkout, not what they're buying — a cart with only
-// Éloure products checked out from /balmain/checkout must not count as a
-// Balmain checkout. Attribution therefore comes from the cart lines' own
-// brand, and the URL brand is kept only as `checkout_from`.
+// any /<brand>/checkout URL. The URL's brand only says where checkout was
+// opened; what was bought comes from each cart line's own brand.
 //
-// Meta gets two layers per checkout step:
-//   1. ONE standard event (InitiateCheckout / Purchase) for the whole cart —
-//      true order count and value, which Meta optimises on. `brands` lists
-//      every shop in the cart; `brand` is the single shop or "mixed".
-//   2. ONE custom event per shop in the cart (BrandInitiateCheckout /
-//      BrandPurchase) carrying only that shop's items and value share. Build
-//      per-shop Custom Conversions on these with the rule
-//      "brand equals balmain" (etc.) — never "URL contains balmain".
-//   3. On purchase only: ONE ProductSold custom event per unit sold, so a
-//      per-shop Custom Conversion counts units (3 Éloure + 3 Balmain → 3 + 3).
-// GA4 gets one event with item_brand set per item, so its ecommerce reports
-// split by Item brand correctly.
+// Meta, per checkout step (shop in the NAME — see metaBrandEvent above):
+//   InitiateCheckout             1× whole cart (standard, for optimisation)
+//   CheckoutOpenedOn_<Shop>      1× — the shop whose URL checkout was opened on
+//   InitiateCheckout_<Shop>      1× per shop in the cart, that shop's items/value
+//   Purchase                     1× whole order (standard; order count + revenue)
+//   Purchase_<Shop>              1× per shop in the order, that shop's value share
+//   ProductSold_<Shop>           1× per UNIT sold — Meta counts events, never
+//                                quantities, so 3 Éloure + 3 Balmain must be
+//                                3 + 3 events to show as 3 sold per shop.
+// Values: discount + shipping are split pro-rata by subtotal, so the per-shop
+// values (and the per-unit values) add up to the order total.
+// GA4 keeps full params, with item_brand per item.
 // ---------------------------------------------------------------------------
 
 function lineTotal(i: TrackableItem) {
@@ -98,9 +122,8 @@ function groupByBrand(items: TrackableItem[], fallback: BrandSlug) {
   return groups;
 }
 
-// Splits `value` (which may include discount/shipping) across shops in
-// proportion to each shop's subtotal, rounded to whole lek; the last shop
-// absorbs the rounding so the shares always sum to `value`.
+// Splits `value` across shops in proportion to each shop's subtotal, rounded
+// to whole lek; the last shop absorbs rounding so shares sum to `value`.
 function brandShares(groups: Map<BrandSlug, TrackableItem[]>, value: number) {
   const entries = [...groups.entries()];
   const subtotal = entries.reduce((s, [, its]) => s + its.reduce((n, i) => n + lineTotal(i), 0), 0);
@@ -118,6 +141,7 @@ function brandShares(groups: Map<BrandSlug, TrackableItem[]>, value: number) {
   });
 }
 
+// Kept on GA4 events (GA4 doesn't strip them); harmless but stripped on Meta.
 function cartBrandParams(groups: Map<BrandSlug, TrackableItem[]>, checkoutFrom: BrandSlug) {
   const brands = [...groups.keys()];
   return {
@@ -131,58 +155,44 @@ function cartBrandParams(groups: Map<BrandSlug, TrackableItem[]>, checkoutFrom: 
 export function trackBeginCheckout(items: TrackableItem[], checkoutFrom: BrandSlug) {
   const value = items.reduce((sum, i) => sum + lineTotal(i), 0);
   const groups = groupByBrand(items, checkoutFrom);
-  const brandParams = cartBrandParams(groups, checkoutFrom);
 
-  track("begin_checkout", { currency: "ALL", value, ...brandParams, items: toGaItems(items, checkoutFrom) });
+  track("begin_checkout", { currency: "ALL", value, ...cartBrandParams(groups, checkoutFrom), items: toGaItems(items, checkoutFrom) });
 
-  metaTrack("InitiateCheckout", { ...toMetaParams(items, checkoutFrom, value), ...brandParams });
+  metaTrack("InitiateCheckout", toMetaParams(items, checkoutFrom, value));
+  metaBrandEvent("CheckoutOpenedOn", checkoutFrom, toMetaParams(items, checkoutFrom, value));
   for (const share of brandShares(groups, value)) {
-    metaTrackCustom("BrandInitiateCheckout", {
-      ...toMetaParams(share.items, share.brand, share.value),
-      checkout_from: checkoutFrom,
-    });
+    metaBrandEvent("InitiateCheckout", share.brand, toMetaParams(share.items, share.brand, share.value));
   }
 }
 
 export function trackPurchase(orderId: string, items: TrackableItem[], value: number, checkoutFrom: BrandSlug) {
   const groups = groupByBrand(items, checkoutFrom);
-  const brandParams = cartBrandParams(groups, checkoutFrom);
 
-  track("purchase", { transaction_id: orderId, currency: "ALL", value, ...brandParams, items: toGaItems(items, checkoutFrom) });
+  track("purchase", { transaction_id: orderId, currency: "ALL", value, ...cartBrandParams(groups, checkoutFrom), items: toGaItems(items, checkoutFrom) });
 
-  // eventID = order ID so a later server-side (Conversions API) Purchase dedupes.
-  metaTrack("Purchase", { ...toMetaParams(items, checkoutFrom, value), ...brandParams, order_id: orderId }, `purchase_${orderId}`);
+  // eventIDs are stable per order so a later server-side (Conversions API)
+  // send of the same events dedupes.
+  metaTrack("Purchase", toMetaParams(items, checkoutFrom, value), `purchase_${orderId}`);
   for (const share of brandShares(groups, value)) {
-    metaTrackCustom(
-      "BrandPurchase",
-      { ...toMetaParams(share.items, share.brand, share.value), order_id: orderId, checkout_from: checkoutFrom },
-      `purchase_${orderId}_${share.brand}`,
-    );
+    metaBrandEvent("Purchase", share.brand, toMetaParams(share.items, share.brand, share.value), `purchase_${orderId}_${share.brand}`);
   }
 
-  // Units sold: Meta counts conversions = events, never quantities, so one
-  // ProductSold per unit is the only way "3 Éloure + 3 Balmain" shows up as
-  // 3 sold per shop. Custom Conversion "ProductSold, brand equals eloure" →
-  // Results = units sold, Conversion value = that shop's revenue (each unit
-  // carries its pro-rata share of the order total, so values sum to `value`).
-  // Custom event only, so the standard Purchase count stays = orders.
   const subtotal = items.reduce((sum, i) => sum + lineTotal(i), 0);
   const ratio = subtotal > 0 ? value / subtotal : 0;
   for (const i of items) {
     const brand = i.brand ?? checkoutFrom;
+    const unitValue = Math.round(i.price * ratio);
     for (let unit = 1; unit <= (i.qty ?? 1); unit++) {
-      metaTrackCustom(
+      metaBrandEvent(
         "ProductSold",
+        brand,
         {
-          brand,
           content_ids: [i.productId],
           content_type: "product",
-          content_name: i.name,
-          content_category: i.category,
+          contents: [{ id: i.productId, quantity: 1, item_price: unitValue }],
+          num_items: 1,
           currency: "ALL",
-          value: Math.round(i.price * ratio),
-          order_id: orderId,
-          checkout_from: checkoutFrom,
+          value: unitValue,
         },
         `sold_${orderId}_${i.productId}_${unit}`,
       );
