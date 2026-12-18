@@ -71,7 +71,7 @@ const shopMeta: Record<BrandSlug, ShopMeta> = {
     // real product category, assigned from the official collections by the
     // 20260930220000_align_official_categories migration; Sale is ours
     // (admin-managed discounts).
-    menu: ["Bestsellers", "New", "Hair Care", "Hair Accessories", "Styling Tools", "Gifts", "Archives", "Sale"],
+    menu: ["Bestsellers", "New", "Hair Care", "Hair Accessories", "Styling Tools", "Gifts", "Sale"],
     heroVariant: "full",
     categoryOrder: {
       // balmainhair.com/collections/locks-of-legacy order (2026-10-29).

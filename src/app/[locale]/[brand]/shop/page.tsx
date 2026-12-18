@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
-import { getTranslations } from "next-intl/server";
-import { Link } from "@/i18n/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
+import { Link, redirect } from "@/i18n/navigation";
 import { getBrand } from "@/lib/brands";
 import { getShop } from "@/lib/data/shop";
 import { ProductGrid } from "@/components/shop/ProductGrid";
@@ -29,6 +29,11 @@ export default async function ShopListing({
     }
     return acc;
   }, {});
+  // Old links to a category that no longer exists (e.g. Balmain's Archives)
+  // go to the full shop instead of an empty page.
+  if (category && !counts[category] && !shop.menu.includes(category)) {
+    redirect({ href: `/${shop.slug}/shop`, locale: await getLocale() });
+  }
   // Menu order first (mirrors the brand's own nav), then any other category
   // (e.g. Éloure's hair types) in first-seen order. Labels are translated;
   // the raw value stays the filter key.
