@@ -143,7 +143,7 @@ export default async function BrandContentPage({ params }: { params: Promise<{ b
                 </section>
                 <section className="px-4 py-12 sm:px-6 md:py-16">
                   {products.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
+                    <div className="product-grid grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
                       {products.map((p) => (
                         <ProductCard key={p.id} brand={shop.slug} product={p} />
                       ))}
@@ -164,7 +164,7 @@ export default async function BrandContentPage({ params }: { params: Promise<{ b
             return (
               <section key={i} className="px-4 py-16 sm:px-6 md:py-24">
                 <h2 className="font-display mb-8 text-2xl sm:text-4xl">{t(`${block.key}.title`)}</h2>
-                <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
+                <div className="product-grid grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
                   {products.map((p) => (
                     <ProductCard key={p.id} brand={shop.slug} product={p} />
                   ))}

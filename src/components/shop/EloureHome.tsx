@@ -90,7 +90,7 @@ export async function EloureHome({ shop }: { shop: ShopContent }) {
             <h2 className="text-2xl uppercase sm:text-3xl">{eh("rangeTitle")}</h2>
             <p className="mt-3 text-sm">{eh("rangeBody")}</p>
           </div>
-          <div className="grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-3">
+          <div className="product-grid grid grid-cols-2 gap-3 md:gap-5 lg:grid-cols-3">
             {shop.products.slice(0, 6).map((p) => (
               <ProductCard key={p.id} brand={shop.slug} product={p} />
             ))}

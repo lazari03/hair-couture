@@ -45,6 +45,12 @@ body {
 .brand-shop[data-brand="balmain"] .product-card { height: 100%; }
 .brand-shop[data-brand="balmain"] .product-card__cta { margin-top: auto; }
 
+/* Name/price sit above the image, so rows need far more space than the gap
+   inside a card; otherwise a title reads as belonging to the product above. */
+.brand-shop[data-brand="eloure"] .product-grid { row-gap: 3rem; }
+@media (min-width: 768px) {
+  .brand-shop[data-brand="eloure"] .product-grid { row-gap: 4rem; }
+}
 .brand-shop[data-brand="eloure"] .product-card { height: 100%; gap: 0.75rem; }
 /* margin-top:auto pins image + button to the card bottom, so tiles line up
    across a row whatever the name length. */

@@ -8,7 +8,7 @@ import type { Product } from "@/lib/data/shop";
 // looking identical to before; only an incomplete row's whitespace changes.
 export function ProductGrid({ brand, products }: { brand: BrandSlug; products: Product[] }) {
   return (
-    <div className="flex flex-wrap justify-center gap-4 sm:gap-6 md:gap-8">
+    <div className="product-grid flex flex-wrap justify-center gap-4 sm:gap-6 md:gap-8">
       {products.map((product) => (
         <div key={product.id} className="w-[45%] shrink-0 grow-0 sm:w-[30%] lg:w-[22%] xl:w-[18%]">
           <ProductCard brand={brand} product={product} />
